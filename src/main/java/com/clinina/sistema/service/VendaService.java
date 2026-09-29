@@ -98,11 +98,63 @@ public class VendaService {
         return vendaMapper.toResponseDto(salvo);
     }
 
+    @Transactional
+    public Venda criarVendaEmAtendimentoParaAgendamento(
+            Long clienteId,
+            Long caixaId,
+            Long animalId,
+            Long funcionarioId,
+            String observacoes,
+            List<VendaItemCreateRequestDto> itensDto
+    ) {
+        Cliente cliente = clienteRepository.findById(clienteId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Cliente não encontrado"));
+        Caixa caixa = caixaRepository.findById(caixaId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Caixa não encontrado"));
+
+        Venda venda = new Venda();
+        venda.setCliente(cliente);
+        venda.setCaixa(caixa);
+        venda.setDataHoraVenda(Instant.now());
+        venda.setStatus(VendaStatus.EM_ATENDIMENTO);
+        venda.setObservacoes(observacoes);
+        venda.setPagamentos(new ArrayList<>());
+
+        List<VendaItem> itens = itensDto == null || itensDto.isEmpty()
+                ? new ArrayList<>()
+                : montarItens(itensDto, venda);
+        venda.setItens(itens);
+
+        BigDecimal valorBruto = itens.stream()
+                .map(item -> item.getValorUnitario().multiply(item.getQuantidade()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal valorDesconto = itens.stream()
+                .map(VendaItem::getValorDesconto)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        venda.setValorBruto(valorBruto);
+        venda.setValorDesconto(valorDesconto);
+        venda.setValorTotal(valorBruto.subtract(valorDesconto));
+
+        return vendaRepository.save(venda);
+    }
+
     public VendaResponseDto buscarVendaEmAtendimentoPorCliente(Long clienteId) {
         return vendaRepository
                 .findFirstByClienteIdAndStatus(clienteId, VendaStatus.EM_ATENDIMENTO)
                 .map(vendaMapper::toResponseDto)
                 .orElseGet(() -> null);
+    }
+
+    @Transactional
+    public void liberarVendaParaRecebimento(Long vendaId) {
+        Venda venda = vendaRepository.findById(vendaId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Venda não encontrada"));
+        if (venda.getStatus() != VendaStatus.EM_ATENDIMENTO) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Somente vendas em atendimento podem ser liberadas para recebimento");
+        }
+        venda.setStatus(VendaStatus.ABERTA);
     }
 
 

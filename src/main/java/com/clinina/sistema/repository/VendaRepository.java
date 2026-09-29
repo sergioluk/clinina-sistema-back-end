@@ -2,6 +2,8 @@ package com.clinina.sistema.repository;
 
 import com.clinina.sistema.model.entity.Venda;
 import com.clinina.sistema.model.enums.VendaStatus;
+import com.clinina.sistema.dto.agenda.response.ProdutoPreferidoAgendaResponseDto;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -12,6 +14,24 @@ import java.util.List;
 import java.util.Optional;
 
 public interface VendaRepository extends JpaRepository<Venda, Long> {
+    @Query("""
+        SELECT new com.clinina.sistema.dto.agenda.response.ProdutoPreferidoAgendaResponseDto(
+            p.id, p.nome, p.tipo, p.preco, COUNT(DISTINCT v.id), MAX(v.dataHoraVenda)
+        )
+        FROM Venda v
+        JOIN v.itens i
+        JOIN i.produto p
+        WHERE v.cliente.id = :clienteId
+          AND v.status <> com.clinina.sistema.model.enums.VendaStatus.CANCELADA
+          AND p.ativo = true
+        GROUP BY p.id, p.nome, p.tipo, p.preco
+        HAVING COUNT(DISTINCT v.id) >= 3
+        ORDER BY COUNT(DISTINCT v.id) DESC, MAX(v.dataHoraVenda) DESC
+        """)
+    List<ProdutoPreferidoAgendaResponseDto> buscarProdutosPreferidos(
+            @Param("clienteId") Long clienteId,
+            Pageable pageable
+    );
     @Query("""
         SELECT COALESCE(SUM(v.valorTotal), 0)
         FROM Venda v
