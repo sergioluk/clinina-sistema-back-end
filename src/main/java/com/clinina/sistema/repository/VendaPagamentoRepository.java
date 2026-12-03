@@ -10,6 +10,9 @@ import java.util.List;
 
 public interface VendaPagamentoRepository extends JpaRepository<VendaPagamento, Long> {
 
+    @Query("select p from VendaPagamento p join fetch p.formaRecebimento where p.venda.id in :vendaIds and p.status = com.clinina.sistema.model.enums.StatusPagamento.PAGO")
+    List<VendaPagamento> buscarPagosPorVendas(@Param("vendaIds") List<Long> vendaIds);
+
     @Query("""
         SELECT vp 
         FROM VendaPagamento vp

@@ -6,6 +6,7 @@ import com.clinina.sistema.dto.agenda.response.ProdutoPreferidoAgendaResponseDto
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
@@ -64,6 +65,10 @@ public interface VendaRepository extends JpaRepository<Venda, Long> {
     Optional<Venda> findFirstByCaixaIdOrderByDataHoraVendaDesc(Long caixaId);
 
     List<Venda> findByDataHoraVendaBetweenOrderByDataHoraVendaAsc(Instant dataInicio, Instant dataFim);
+
+    @EntityGraph(attributePaths = {"cliente"})
+    List<Venda> findByDataHoraVendaGreaterThanEqualAndDataHoraVendaLessThanAndStatusInOrderByDataHoraVendaDesc(
+            Instant inicio, Instant fim, List<VendaStatus> status);
 
     @Query("""
         SELECT v FROM Venda v
